@@ -1,0 +1,1860 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Poké Center 3D Claw Machine</title>
+  <style>
+    :root {
+      --bg: #ffeef2;
+      --ink: #241c20;
+      --panel: #ffffff;
+      --roof: #f26a85;
+      --roof2: #db4865;
+      --line: #241c20;
+      --glass: #d8f1fb;
+      --floor: #eed19c;
+      --floor-grid: #dfbe82;
+      --gold: #f5c518;
+      --gold-glow: rgba(245, 197, 24, 0.65);
+      --rare-blue: #1b74e4;
+      --rare-glow: rgba(27, 116, 228, 0.55);
+      --ball-sh: rgba(36, 20, 28, 0.26);
+      box-sizing: border-box;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px)
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg: #161014;
+        --ink: #f7ecf0;
+        --panel: #241920;
+        --roof: #d84362;
+        --roof2: #b52946;
+        --glass: #172a33;
+        --floor: #4c3d28;
+        --floor-grid: #3c2f1e;
+        --line: #f7ecf0;
+        --ball-sh: rgba(0, 0, 0, 0.45);
+      }
+    }
+
+    :root[data-theme="dark"] {
+      --bg: #161014;
+      --ink: #f7ecf0;
+      --panel: #241920;
+      --roof: #d84362;
+      --roof2: #b52946;
+      --glass: #172a33;
+      --floor: #4c3d28;
+      --floor-grid: #3c2f1e;
+      --line: #f7ecf0;
+      --ball-sh: rgba(0, 0, 0, 0.45);
+    }
+
+    * {
+      box-sizing: border-box
+    }
+
+    html {
+      scroll-padding-top: env(safe-area-inset-top, 0px)
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+      display: flex;
+      justify-content: center;
+      padding: 14px;
+      min-height: 100vh;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .wrap {
+      width: 100%;
+      max-width: 580px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Roof & Sign ── */
+    .roof {
+      background: repeating-linear-gradient(90deg, var(--roof) 0 36px, var(--roof2) 36px 72px);
+      border: 3px solid var(--line);
+      border-radius: 18px 18px 0 0;
+      padding: 14px 12px 10px;
+      text-align: center;
+      position: relative;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    }
+
+    .sign {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--panel);
+      border: 3px solid var(--line);
+      border-radius: 999px;
+      padding: 6px 20px;
+      font-weight: 900;
+      font-size: clamp(18px, 5vw, 25px);
+      letter-spacing: .5px;
+      box-shadow: 0 4px 0 var(--line);
+    }
+
+    .sign i {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 3px solid var(--line);
+      background: radial-gradient(circle at 35% 35%, #ff7b88 0%, #e63946 50%, #a0101d 100%);
+      display: inline-block;
+      position: relative;
+      box-shadow: inset 0 2px 3px rgba(255, 255, 255, 0.4);
+    }
+
+    .sign i::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #fff;
+      border: 2px solid var(--line);
+    }
+
+    /* ── Machine Body ── */
+    .body {
+      background: var(--panel);
+      border: 3px solid var(--line);
+      border-top: 0;
+      border-radius: 0 0 18px 18px;
+      padding: 14px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+    }
+
+    /* ── HUD ── */
+    .hud {
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+      font-weight: 800;
+      font-size: 13px;
+      margin-bottom: 10px;
+    }
+
+    .hud span {
+      background: var(--bg);
+      border: 2px solid var(--line);
+      border-radius: 10px;
+      padding: 4px 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      box-shadow: 0 2px 0 var(--line);
+    }
+
+    .badge-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+      border: 1.5px solid var(--line);
+    }
+
+    .badge-dot.leg {
+      background: var(--gold);
+      box-shadow: 0 0 6px var(--gold);
+    }
+
+    .badge-dot.rare {
+      background: var(--rare-blue);
+      box-shadow: 0 0 6px var(--rare-blue);
+    }
+
+    .badge-dot.com {
+      background: #e63946;
+    }
+
+    /* ── 3D Perspective Glass Pit ── */
+    #pit {
+      position: relative;
+      height: 350px;
+      border: 3px solid var(--line);
+      border-radius: 12px;
+      overflow: hidden;
+      perspective: 750px;
+      perspective-origin: 50% 18%;
+      transform-style: preserve-3d;
+      background: linear-gradient(180deg, #b8e6f7 0%, var(--glass) 40%, #e2f4fb 70%);
+      box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.06);
+    }
+
+    /* 3D Pit Wall Shadows & Lighting */
+    #pit::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 9;
+      background:
+        linear-gradient(90deg, rgba(0, 0, 0, 0.14) 0%, rgba(0, 0, 0, 0.02) 12%, transparent 22%, transparent 78%, rgba(0, 0, 0, 0.02) 88%, rgba(0, 0, 0, 0.14) 100%),
+        linear-gradient(180deg, rgba(255, 255, 255, 0.35) 0%, transparent 25%, transparent 75%, rgba(0, 0, 0, 0.1) 100%);
+    }
+
+    /* Perspective Floor */
+    .pit-floor {
+      position: absolute;
+      left: -10%;
+      right: -10%;
+      bottom: 0;
+      height: 130px;
+      background:
+        repeating-linear-gradient(90deg, transparent 0 34px, var(--floor-grid) 34px 36px),
+        linear-gradient(180deg, #dfbd82 0%, var(--floor) 50%, #f7e0b5 100%);
+      border-top: 3px solid var(--line);
+      z-index: 0;
+      transform-origin: bottom center;
+      box-shadow: inset 0 10px 20px rgba(0, 0, 0, 0.12);
+    }
+
+    /* ── Real 3D Ceiling Gantry & Rails ── */
+    .rail-left,
+    .rail-right {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 14px;
+      background: linear-gradient(90deg, #666 0%, #aaa 50%, #444 100%);
+      border: 2px solid var(--line);
+      z-index: 6;
+      opacity: 0.85;
+      box-shadow: 2px 4px 8px rgba(0, 0, 0, 0.3);
+    }
+
+    .rail-left {
+      left: 0;
+      border-left: 0;
+    }
+
+    .rail-right {
+      right: 0;
+      border-right: 0;
+    }
+
+    /* The Moving Gantry Crossbar that travels along the Z-axis (Perspective Depth) */
+    #gantry-bar {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 16px;
+      top: 8px;
+      background: linear-gradient(180deg, #7a848e 0%, #b8c4d0 35%, #596470 70%, #2a3036 100%);
+      border-top: 2.5px solid var(--line);
+      border-bottom: 2.5px solid var(--line);
+      z-index: 6;
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
+      transform-origin: center top;
+      pointer-events: none;
+    }
+
+    #gantry-bar.slow {
+      transition: top 1s cubic-bezier(0.45, 0, 0.2, 1);
+    }
+
+    /* Left and Right Roller End-Trucks Riding on Side Rails */
+    #gantry-bar::before,
+    #gantry-bar::after {
+      content: "";
+      position: absolute;
+      top: -5px;
+      width: 14px;
+      height: 26px;
+      background: linear-gradient(180deg, #444 0%, #777 50%, #333 100%);
+      border: 2px solid var(--line);
+      border-radius: 4px;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.4);
+      z-index: 7;
+    }
+
+    #gantry-bar::before {
+      left: 0;
+    }
+
+    #gantry-bar::after {
+      right: 0;
+    }
+
+    /* Trolley sliding on the crossbar (X-axis) and directly holding the claw */
+    #gantry-trolley {
+      position: absolute;
+      width: 44px;
+      height: 24px;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: linear-gradient(180deg, #f5c518 0%, #d49b00 75%, #7a5800 100%);
+      border: 2.5px solid var(--line);
+      border-radius: 6px;
+      box-shadow: 0 4px 8px rgba(0, 0, 0, 0.45);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      transform-origin: center top;
+      z-index: 8;
+    }
+
+    #gantry-trolley.slow {
+      transition: left 1s cubic-bezier(0.45, 0, 0.2, 1), transform 1s cubic-bezier(0.45, 0, 0.2, 1);
+    }
+
+    /* Trolley top wheel clamped to rail */
+    #gantry-trolley::before {
+      content: "";
+      position: absolute;
+      top: -6px;
+      width: 24px;
+      height: 6px;
+      background: linear-gradient(90deg, #333 0%, #777 50%, #333 100%);
+      border: 1.5px solid var(--line);
+      border-radius: 3px;
+    }
+
+    /* Eyelet collar where the cable drops from */
+    .trolley-eyelet {
+      position: absolute;
+      bottom: -4px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 10px;
+      height: 5px;
+      background: #241c20;
+      border-radius: 0 0 3px 3px;
+    }
+
+    /* ── Drop Chute ── */
+    .chute {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      width: 17%;
+      min-width: 68px;
+      height: 110px;
+      background: repeating-linear-gradient(45deg, #e63946 0 10px, #ffffff 10px 20px);
+      border-left: 3px solid var(--line);
+      border-top: 3px solid var(--line);
+      z-index: 4;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      font-weight: 900;
+      font-size: 11px;
+      color: var(--line);
+      box-shadow: -4px 0 10px rgba(0, 0, 0, 0.12);
+    }
+
+    .chute b {
+      background: var(--panel);
+      padding: 2px 8px;
+      border-radius: 6px;
+      margin-top: 6px;
+      border: 2px solid var(--line);
+      letter-spacing: .5px;
+      box-shadow: 0 2px 0 var(--line);
+    }
+
+    /* ── Claw Ground Shadow (Floor Landing Target) ── */
+    #sh {
+      position: absolute;
+      width: 48px;
+      height: 16px;
+      border-radius: 50%;
+      background: radial-gradient(ellipse at center, rgba(15, 8, 12, 0.58) 0%, rgba(15, 8, 12, 0.28) 48%, rgba(15, 8, 12, 0) 75%);
+      z-index: 1;
+      left: 50%;
+      bottom: 8px;
+      transform: translateX(-50%);
+      pointer-events: none;
+      filter: blur(0.6px);
+      transition: width 0.2s, height 0.2s, opacity 0.2s;
+    }
+
+    /* ── 3D Suspended Claw Assembly - Suspended Directly from Trolley ── */
+    #claw {
+      position: absolute;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transform-origin: top center;
+      pointer-events: none;
+      transition: transform 0.15s ease-out;
+    }
+
+    /* The Suspension Rope */
+    #rope {
+      width: 4.5px;
+      height: 0px;
+      background: repeating-linear-gradient(180deg, #78828c 0 4px, #a8b3be 4px 6px, #4a5158 6px 9px);
+      box-shadow: 1px 0 2px rgba(0, 0, 0, 0.4), inset -1px 0 1px rgba(0, 0, 0, 0.5);
+      border-radius: 2px;
+      transition: height 1s cubic-bezier(0.4, 0, 0.2, 1);
+      position: relative;
+    }
+
+    /* The 3D Claw Head */
+    #head {
+      position: relative;
+      width: 62px;
+      height: 52px;
+      margin-top: -3px;
+      transform-origin: 31px 8px;
+      filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.38));
+      transition: transform 0.25s ease-out;
+    }
+
+    #head svg {
+      width: 62px;
+      height: 52px;
+      overflow: visible;
+    }
+
+    /* Claw Arm Prongs with Mechanical Joints */
+    .claw-prong {
+      fill: none;
+      stroke-width: 4;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      transition: transform 0.45s cubic-bezier(0.34, 1.3, 0.64, 1);
+    }
+
+    /* Left Arm */
+    .prong-L {
+      stroke: url(#clawGradL);
+      transform-origin: 31px 12px;
+      transform: rotate(16deg);
+    }
+
+    /* Right Arm */
+    .prong-R {
+      stroke: url(#clawGradR);
+      transform-origin: 31px 12px;
+      transform: rotate(-16deg);
+    }
+
+    /* Back/Center Depth Arm (Darker, gives true 3D tri-claw feel) */
+    .prong-Back {
+      stroke: url(#clawGradB);
+      transform-origin: 31px 12px;
+      transform: rotate(0deg) scaleY(0.95);
+      opacity: 0.85;
+    }
+
+    /* Open Claw State */
+    #head.open .prong-L {
+      transform: rotate(-32deg);
+    }
+
+    #head.open .prong-R {
+      transform: rotate(32deg);
+    }
+
+    #head.open .prong-Back {
+      transform: rotate(0deg) scaleY(1.05);
+    }
+
+    /* ── POKÉBALL 3D SPHERE DESIGN & SHADOWS ── */
+
+    /* Soft Elliptical Ground Shadow beneath each ball */
+    .ball-ground-shadow {
+      position: absolute;
+      width: 38px;
+      height: 10px;
+      border-radius: 50%;
+      background: radial-gradient(ellipse at 50% 50%, var(--ball-sh) 0%, rgba(36, 20, 28, 0.12) 50%, transparent 72%);
+      z-index: 1;
+      pointer-events: none;
+      transform: translateX(-50%);
+      filter: blur(0.4px);
+    }
+
+    /* The 3D Spherical Pokéball */
+    .cap {
+      position: absolute;
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      border: 2.8px solid var(--line);
+      box-shadow:
+        inset -4px -5px 7px rgba(0, 0, 0, 0.38),
+        inset 4px 4px 7px rgba(255, 255, 255, 0.45),
+        0 4px 6px rgba(0, 0, 0, 0.15);
+      cursor: default;
+      transform-origin: bottom center;
+    }
+
+    /* Center Dividing Seam Belt */
+    .cap-belt {
+      position: absolute;
+      left: -2px;
+      right: -2px;
+      top: 50%;
+      height: 5px;
+      margin-top: -2.5px;
+      background: var(--line);
+      z-index: 2;
+    }
+
+    /* Center Button Ring & Metallic Core */
+    .cap-button {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #ffffff 0%, #e2e5e8 55%, #9ea4ac 100%);
+      border: 2.6px solid var(--line);
+      box-shadow:
+        0 0 0 1px #fff,
+        0 1px 3px rgba(0, 0, 0, 0.45),
+        inset 0 1px 2px rgba(255, 255, 255, 0.9);
+      z-index: 3;
+    }
+
+    .cap-button::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 1px solid var(--line);
+      box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.2);
+    }
+
+    /* 1. Common Pokéball: Rich 3D Crimson Red & Pearl White */
+    .cap.ball {
+      background:
+        radial-gradient(circle at 35% 25%, #ff7b88 0%, #ee2c3c 42%, #b3101e 70%, #52060d 100%) padding-box,
+        linear-gradient(#ee2c3c 50%, #ffffff 50%);
+    }
+
+    .cap.ball::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 75%, #ffffff 0%, #e8eaed 45%, #b2b7c0 80%, #686e78 100%);
+      clip-path: polygon(0 50%, 100% 50%, 100% 100%, 0 100%);
+    }
+
+    /* 2. Rare Pokéball: Great Ball (Cobalt Blue with Red Accents & Shading) */
+    .cap.potion {
+      background:
+        radial-gradient(circle at 35% 25%, #56b0ff 0%, #1a7ae8 42%, #0e4fa0 75%, #06234e 100%) padding-box,
+        linear-gradient(#1a7ae8 50%, #ffffff 50%);
+    }
+
+    .cap.potion::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 75%, #ffffff 0%, #e8eaed 45%, #b2b7c0 80%, #686e78 100%);
+      clip-path: polygon(0 50%, 100% 50%, 100% 100%, 0 100%);
+    }
+
+    /* Great Ball signature red top wing accents */
+    .cap.potion .great-wing-l,
+    .cap.potion .great-wing-r {
+      position: absolute;
+      top: 4px;
+      width: 10px;
+      height: 15px;
+      background: radial-gradient(circle at 35% 35%, #ff6b78 0%, #e63946 60%, #9e111d 100%);
+      border: 1.5px solid var(--line);
+      border-radius: 8px 4px 4px 2px;
+      z-index: 1;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+    }
+
+    .cap.potion .great-wing-l {
+      left: 6px;
+      transform: rotate(-18deg);
+    }
+
+    .cap.potion .great-wing-r {
+      right: 6px;
+      transform: rotate(18deg) scaleX(-1);
+    }
+
+    /* 3. Legendary Pokéball: Ultra Ball (Obsidian Black, Gold Horns, Radiant Glow) */
+    .cap.ultra {
+      background:
+        radial-gradient(circle at 35% 25%, #666c75 0%, #292d33 45%, #14171a 80%, #050608 100%) padding-box,
+        linear-gradient(#292d33 50%, #fffbe6 50%);
+      box-shadow:
+        0 0 16px var(--gold-glow),
+        0 0 4px var(--gold),
+        inset -4px -5px 7px rgba(0, 0, 0, 0.45),
+        inset 4px 4px 7px rgba(255, 235, 120, 0.6);
+    }
+
+    .cap.ultra::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 75%, #ffffff 0%, #fff6d6 45%, #e0ce96 80%, #857545 100%);
+      clip-path: polygon(0 50%, 100% 50%, 100% 100%, 0 100%);
+    }
+
+    /* Ultra Ball Golden 'H' Horn Crests */
+    .cap.ultra .ultra-crest-l,
+    .cap.ultra .ultra-crest-r {
+      position: absolute;
+      top: 5px;
+      width: 11px;
+      height: 14px;
+      background: linear-gradient(135deg, #fff7a1 0%, #f5c518 55%, #b38600 100%);
+      border: 1.6px solid var(--line);
+      border-radius: 6px 6px 2px 2px;
+      z-index: 1;
+      box-shadow: 0 0 6px rgba(245, 197, 24, 0.7);
+    }
+
+    .cap.ultra .ultra-crest-l {
+      left: 7px;
+      transform: rotate(-12deg);
+    }
+
+    .cap.ultra .ultra-crest-r {
+      right: 7px;
+      transform: rotate(12deg);
+    }
+
+    .cap.ultra .cap-button {
+      box-shadow:
+        0 0 0 1px var(--gold),
+        0 0 8px var(--gold-glow),
+        inset 0 1px 2px #fff;
+    }
+
+    /* Ball Carried by Claw */
+    .carry {
+      display: none;
+      position: absolute;
+      left: 50%;
+      top: 36px;
+      margin-left: -23px;
+      z-index: 5;
+    }
+
+    .carry.fall {
+      transition: transform 0.55s cubic-bezier(0.55, 0, 1, 0.45), opacity 0.55s ease-in;
+      transform: translateY(135px);
+      opacity: 0;
+    }
+
+    /* ── Control Pad ── */
+    .pad {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      grid-gap: 8px;
+      margin-top: 12px;
+    }
+
+    .pad button {
+      font: inherit;
+      font-weight: 900;
+      border: 3px solid var(--line);
+      border-radius: 14px;
+      background: var(--bg);
+      color: var(--ink);
+      cursor: pointer;
+      min-height: 52px;
+      touch-action: manipulation;
+      user-select: none;
+      box-shadow: 0 4px 0 var(--line);
+      transition: transform 0.08s, box-shadow 0.08s, background-color 0.1s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .pad .mv {
+      font-size: 22px;
+    }
+
+    .pad #drop {
+      grid-column: span 4;
+      background: #e63946;
+      color: #ffffff;
+      font-size: 19px;
+      letter-spacing: .5px;
+      box-shadow: 0 5px 0 #9c1520;
+    }
+
+    .pad button:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 var(--line);
+    }
+
+    .pad #drop:active {
+      box-shadow: 0 1px 0 #9c1520;
+    }
+
+    .pad button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      box-shadow: 0 2px 0 var(--line);
+      transform: none;
+    }
+
+    button:focus-visible {
+      outline: 3px solid var(--gold);
+      outline-offset: 2px;
+    }
+
+    #msg {
+      min-height: 24px;
+      margin: 10px 2px 0;
+      font-weight: 700;
+      font-size: 14px;
+      text-align: center;
+      color: var(--ink);
+    }
+
+    .foot {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      align-items: center;
+      margin-top: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0.9;
+    }
+
+    #snd-btn {
+      font: inherit;
+      font-weight: 800;
+      border: 2px solid var(--line);
+      border-radius: 8px;
+      background: var(--bg);
+      color: var(--ink);
+      padding: 5px 14px;
+      cursor: pointer;
+      box-shadow: 0 2px 0 var(--line);
+    }
+
+    #snd-btn:active {
+      transform: translateY(2px);
+      box-shadow: none;
+    }
+
+    /* ── Prize Overlay Card ── */
+    #ov {
+      position: fixed;
+      inset: 0;
+      background: rgba(14, 8, 11, 0.78);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 20;
+    }
+
+    #ov.on {
+      display: flex;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 4px solid var(--line);
+      border-radius: 20px;
+      padding: 26px 22px;
+      max-width: 380px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.35);
+      animation: popIn 0.35s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+    }
+
+    @keyframes popIn {
+      from {
+        transform: scale(0.85);
+        opacity: 0;
+      }
+
+      to {
+        transform: scale(1);
+        opacity: 1;
+      }
+    }
+
+    .card .cap {
+      position: relative;
+      display: inline-block;
+      width: 90px;
+      height: 90px;
+      margin-bottom: 12px;
+    }
+
+    .card .cap .cap-button {
+      width: 26px;
+      height: 26px;
+    }
+
+    .card .cap .cap-button::after {
+      width: 10px;
+      height: 10px;
+    }
+
+    .card .cap.potion .great-wing-l,
+    .card .cap.potion .great-wing-r {
+      width: 18px;
+      height: 28px;
+      top: 8px;
+    }
+
+    .card .cap.potion .great-wing-l {
+      left: 12px;
+    }
+
+    .card .cap.potion .great-wing-r {
+      right: 12px;
+    }
+
+    .card .cap.ultra .ultra-crest-l,
+    .card .cap.ultra .ultra-crest-r {
+      width: 20px;
+      height: 28px;
+      top: 8px;
+    }
+
+    .card .cap.ultra .ultra-crest-l {
+      left: 14px;
+    }
+
+    .card .cap.ultra .ultra-crest-r {
+      right: 14px;
+    }
+
+    .shake {
+      animation: shake 0.5s 3;
+    }
+
+    @keyframes shake {
+
+      0%,
+      100% {
+        transform: rotate(0deg);
+      }
+
+      25% {
+        transform: rotate(-15deg);
+      }
+
+      75% {
+        transform: rotate(15deg);
+      }
+    }
+
+    .card h2 {
+      margin: 4px 0 8px;
+      font-size: 26px;
+      font-weight: 900;
+    }
+
+    .tier {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 2px solid var(--line);
+      border-radius: 999px;
+      padding: 3px 14px;
+      font-weight: 900;
+      font-size: 14px;
+      margin-bottom: 10px;
+      background: var(--bg);
+    }
+
+    .card.rare-card {
+      border-color: var(--rare-blue);
+      box-shadow: 0 0 32px var(--rare-glow);
+    }
+
+    .card.rare-card .tier {
+      background: var(--rare-blue);
+      color: #ffffff;
+      border-color: #0b3d7a;
+    }
+
+    .card.leg-card {
+      border-color: var(--gold);
+      box-shadow: 0 0 36px var(--gold-glow);
+    }
+
+    .card.leg-card .tier {
+      background: var(--gold);
+      color: #241c20;
+      border-color: #7a5f00;
+    }
+
+    .card p {
+      margin: 8px 0 18px;
+      font-weight: 600;
+    }
+
+    .card button {
+      font: inherit;
+      font-weight: 900;
+      border: 3px solid var(--line);
+      border-radius: 12px;
+      background: #e63946;
+      color: #fff;
+      padding: 11px 24px;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #9c1520;
+    }
+
+    .card button:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #9c1520;
+    }
+
+    /* ── Exit to Game Select ── */
+    #exit-hub {
+      position: fixed;
+      top: 10px;
+      left: 10px;
+      z-index: 15;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--ink);
+      background: var(--panel);
+      border: 3px solid var(--line);
+      border-radius: 12px;
+      padding: 8px 12px;
+      cursor: pointer;
+      box-shadow: 0 3px 0 var(--line);
+    }
+
+    #exit-hub:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 var(--line);
+    }
+
+    .exit-row {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .card .exit-row button.no {
+      background: #6b6b75;
+      box-shadow: 0 4px 0 #3b3b42;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .shake {
+        animation: none;
+      }
+
+      #rope,
+      #gantry-bar.slow,
+      #gantry-trolley.slow {
+        transition-duration: 0.01s !important;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="wrap">
+    <div class="roof">
+      <div class="sign"><i></i>Poké Center Claw</div>
+    </div>
+    <div class="body">
+      <!-- HUD with real-time ball inventory -->
+      <div class="hud">
+        <span id="tries">Tries: 2</span>
+        <span id="stat-leg"><i class="badge-dot leg"></i>Legendary: 3/3</span>
+        <span id="stat-rare"><i class="badge-dot rare"></i>Rare: 5/5</span>
+        <span id="stat-com"><i class="badge-dot com"></i>Common: 6/6</span>
+      </div>
+
+      <!-- 3D Claw Pit -->
+      <div id="pit" aria-label="3D Claw Machine Cabinet">
+        <!-- Perspective Floor -->
+        <div class="pit-floor"></div>
+
+        <!-- Ceiling Rails for Z-axis Depth -->
+        <div class="rail-left"></div>
+        <div class="rail-right"></div>
+
+        <!-- Overhead 3D Gantry Bridge that moves forward/back in Z -->
+        <div id="gantry-bar">
+          <!-- Gantry Trolley that slides in X, holding the suspended claw arms -->
+          <div id="gantry-trolley">
+            <div class="trolley-eyelet"></div>
+            <!-- 3D Suspended Claw Assembly hangs directly from the trolley -->
+            <div id="claw">
+              <div id="rope"></div>
+              <div id="head" class="open">
+                <svg viewBox="0 0 62 52">
+                  <defs>
+                    <!-- Metallic Claw Arms Gradients -->
+                    <linearGradient id="clawGradL" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stop-color="#ffffff" />
+                      <stop offset="45%" stop-color="#abb6c2" />
+                      <stop offset="100%" stop-color="#4e565f" />
+                    </linearGradient>
+                    <linearGradient id="clawGradR" x1="1" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stop-color="#ffffff" />
+                      <stop offset="45%" stop-color="#abb6c2" />
+                      <stop offset="100%" stop-color="#4e565f" />
+                    </linearGradient>
+                    <linearGradient id="clawGradB" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stop-color="#808a94" />
+                      <stop offset="100%" stop-color="#30353b" />
+                    </linearGradient>
+                    <linearGradient id="hubGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stop-color="#d4dde6" />
+                      <stop offset="50%" stop-color="#8c97a3" />
+                      <stop offset="100%" stop-color="#4e565f" />
+                    </linearGradient>
+                  </defs>
+
+                  <!-- Rear Depth Prong (3rd claw arm) -->
+                  <path class="claw-prong prong-Back" d="M31 12 Q31 28 31 48" />
+
+                  <!-- Left Claw Arm -->
+                  <path class="claw-prong prong-L" d="M31 12 Q14 26 15 48 Q15 50 19 49" />
+
+                  <!-- Right Claw Arm -->
+                  <path class="claw-prong prong-R" d="M31 12 Q48 26 47 48 Q47 50 43 49" />
+
+                  <!-- Rubber Tip Grippers -->
+                  <circle cx="16" cy="48" r="3" fill="#e63946" stroke="var(--line)" stroke-width="1.5" />
+                  <circle cx="46" cy="48" r="3" fill="#e63946" stroke="var(--line)" stroke-width="1.5" />
+                  <circle cx="31" cy="48" r="2.6" fill="#a0101d" stroke="var(--line)" stroke-width="1.4" />
+
+                  <!-- Motor / Winch Hub -->
+                  <rect x="18" y="2" width="26" height="12" rx="4" fill="url(#hubGrad)" stroke="var(--line)"
+                    stroke-width="2.2" />
+                  <rect x="22" y="4" width="18" height="3" rx="1.5" fill="rgba(255,255,255,0.7)" />
+
+                  <!-- Mechanical Rivets -->
+                  <circle cx="23" cy="9" r="1.8" fill="#241c20" />
+                  <circle cx="39" cy="9" r="1.8" fill="#241c20" />
+                  <circle cx="31" cy="12" r="2.5" fill="#f5c518" stroke="var(--line)" stroke-width="1.2" />
+                </svg>
+
+                <!-- Prize carried by claw -->
+                <div id="carry" class="carry cap"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Floor Claw Target Shadow (Moves in XYZ perspective) -->
+        <div id="sh"></div>
+
+        <!-- Drop Chute -->
+        <div class="chute">
+          <b>Chute</b>
+        </div>
+      </div>
+
+      <!-- Controls -->
+      <div class="pad">
+        <button class="mv" id="L" aria-label="Move left">◀</button>
+        <button class="mv" id="R" aria-label="Move right">▶</button>
+        <button class="mv" id="U" aria-label="Move back (Z-axis)">▲</button>
+        <button class="mv" id="D" aria-label="Move forward (Z-axis)">▼</button>
+        <button id="drop">Drop Claw</button>
+      </div>
+
+      <div id="msg" aria-live="polite">Use ◀ ▶ to go left and right and ▲ ▼ to go back and forth.</div>
+
+      <div class="foot">
+        <span>Arrow keys move • Space/Enter drops</span>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button id="snd-btn" type="button" aria-label="Toggle sound">🔊 Sound: ON</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Game SFX & OST Audio Elements -->
+  <audio id="sfx-move" preload="auto" loop src="PokeCenter%20Claw%20Machine%20SFX%20and%20OST/Claw%20Move.wav"></audio>
+  <audio id="sfx-grab" preload="auto" src="PokeCenter%20Claw%20Machine%20SFX%20and%20OST/Claw%20Grab.wav"></audio>
+  <audio id="sfx-success" preload="auto" src="PokeCenter%20Claw%20Machine%20SFX%20and%20OST/Success.wav"></audio>
+  <audio id="sfx-slipped" preload="auto" src="PokeCenter%20Claw%20Machine%20SFX%20and%20OST/Slipped.wav"></audio>
+  <audio id="bgm-active" preload="auto" loop src="PokeCenter%20Claw%20Machine%20SFX%20and%20OST/PokemonClawMachineActive(Safe).wav"></audio>
+  <audio id="bgm-idle" preload="auto" loop src="PokeCenter%20Claw%20Machine%20SFX%20and%20OST/PokemonClawMachineIdle.wav"></audio>
+
+  <button id="exit-hub" type="button" tabindex="-1">◀ Game Select <span id="exit-key">(Esc)</span></button>
+
+  <!-- Prize Modal -->
+  <div id="ov" role="dialog" aria-live="assertive">
+    <div class="card" id="card"></div>
+  </div>
+
+  <script>
+    const SWEETS = "Candy"
+    const SNACK = "Snack"
+    const FIGURINE = "Lego Minifigurine";
+    const TRIES = 2;
+
+    const $ = s => document.querySelector(s);
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+    const pit = $('#pit');
+    const claw = $('#claw');
+    const rope = $('#rope');
+    const head = $('#head');
+    const carry = $('#carry');
+    const msgEl = $('#msg');
+    const sh = $('#sh');
+    const gantryBar = $('#gantry-bar');
+    const gantryTrolley = $('#gantry-trolley');
+
+    // XYZ Coordinate State:
+    // x: Left (8) to Right (92)%
+    // z: Front (0) to Back (100)%
+    let tries = TRIES;
+    let x = 50;
+    let z = 0;
+    let swayX = 0;
+    let busy = false;
+    let caps = [];
+    let mvInterval = null;
+
+    // ── Perspective Math ──
+    // Scale: Front (z=0) is 1.05×, Back (z=100) is 0.62×
+    const sc = v => 1.05 - (v * 0.0043);
+
+    // Floor Y Coordinate for target landing and balls
+    const bot = v => 10 + (v * 0.76);
+
+    // Gantry Bar perspective top: moves from 8px (front) to 36px (back)
+    const gantryTop = v => 8 + (v * 0.28);
+
+    function shuffle(a) {
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    // Helper to generate Pokéball inner structure
+    function createBallDOM(kind) {
+      const el = document.createElement('div');
+      el.className = 'cap ' + kind;
+
+      if (kind === 'potion') {
+        // Great Ball red wing plates
+        const wL = document.createElement('div');
+        wL.className = 'great-wing-l';
+        const wR = document.createElement('div');
+        wR.className = 'great-wing-r';
+        el.appendChild(wL);
+        el.appendChild(wR);
+      } else if (kind === 'ultra') {
+        // Ultra Ball gold crest horns
+        const cL = document.createElement('div');
+        cL.className = 'ultra-crest-l';
+        const cR = document.createElement('div');
+        cR.className = 'ultra-crest-r';
+        el.appendChild(cL);
+        el.appendChild(cR);
+      }
+
+      const belt = document.createElement('div');
+      belt.className = 'cap-belt';
+      const btn = document.createElement('div');
+      btn.className = 'cap-button';
+      el.appendChild(belt);
+      el.appendChild(btn);
+      return el;
+    }
+
+    // ── Build Pit with Exactly: 3 Legendary, 5 Rare, 6 Common ──
+    function build() {
+      // Clear any existing capsules & shadows
+      pit.querySelectorAll('.cap:not(.carry), .ball-ground-shadow').forEach(e => e.remove());
+
+      // 14 Strategic Pit Locations across 3 Depth Lanes:
+      // Front Lane (z=0): 5 balls
+      // Middle Lane (z=50): 5 balls
+      // Back Lane (z=100): 4 balls
+      const layout = [
+        // Front Row (z=0) -> 4 Common, 1 Rare
+        { x: 10, z: 0, tier: 'Common' },
+        { x: 26, z: 0, tier: 'Common' },
+        { x: 42, z: 0, tier: 'Rare' },
+        { x: 58, z: 0, tier: 'Common' },
+        { x: 74, z: 0, tier: 'Common' },
+
+        // Middle Row (z=50) -> 2 Common, 2 Rare, 1 Legendary (Buried in center)
+        { x: 18, z: 50, tier: 'Rare' },
+        { x: 34, z: 50, tier: 'Common' },
+        { x: 50, z: 50, tier: 'Legendary' }, // Center buried legendary
+        { x: 66, z: 50, tier: 'Common' },
+        { x: 80, z: 50, tier: 'Rare' },
+
+        // Back Row (z=100) -> 2 Legendary (Corners), 2 Rare (Inside)
+        { x: 12, z: 100, tier: 'Legendary' }, // Back-left corner
+        { x: 32, z: 100, tier: 'Rare' },
+        { x: 54, z: 100, tier: 'Rare' },
+        { x: 76, z: 100, tier: 'Legendary' }  // Back-right corner
+      ];
+
+      caps = [];
+
+      layout.forEach(item => {
+        const legendary = item.tier === 'Legendary';
+        const rare = item.tier === 'Rare';
+        const kind = item.tier === 'Legendary' ? 'ultra' : (item.tier === 'Rare' ? 'potion' : 'ball');
+        const prize = legendary ? FIGURINE : (rare ? SNACK : SWEETS);
+
+        const s = sc(item.z);
+        const yFloor = bot(item.z);
+
+        // 1. Soft Ground Shadow underneath each ball
+        const shEl = document.createElement('div');
+        shEl.className = 'ball-ground-shadow';
+        shEl.style.left = item.x + '%';
+        shEl.style.bottom = (yFloor - 5) + 'px';
+        shEl.style.transform = `translateX(-50%) scale(${s * 0.95})`;
+        shEl.style.opacity = (0.22 + (1 - item.z / 100) * 0.18).toFixed(2);
+        pit.appendChild(shEl);
+
+        // 2. Pokéball Element
+        const el = createBallDOM(kind);
+        el.style.left = `calc(${item.x}% - 23px)`;
+        el.style.bottom = yFloor + 'px';
+        el.style.transform = `scale(${s})`;
+        el.style.zIndex = Math.round(3 - (item.z / 50));
+
+        pit.appendChild(el);
+
+        caps.push({
+          x: item.x,
+          z: item.z,
+          tier: item.tier,
+          rare: rare,
+          kind: kind,
+          prize: prize,
+          el: el,
+          shEl: shEl,
+          gone: false
+        });
+      });
+
+      upd();
+      place();
+    }
+
+    function upd() {
+      const legLeft = caps.filter(c => c.tier === 'Legendary' && !c.gone).length;
+      const rareLeft = caps.filter(c => c.tier === 'Rare' && !c.gone).length;
+      const comLeft = caps.filter(c => c.tier === 'Common' && !c.gone).length;
+
+      $('#tries').textContent = 'Tries: ' + tries;
+      $('#stat-leg').innerHTML = `<i class="badge-dot leg"></i>Legendary: ${legLeft}/3`;
+      $('#stat-rare').innerHTML = `<i class="badge-dot rare"></i>Rare: ${rareLeft}/5`;
+      $('#stat-com').innerHTML = `<i class="badge-dot com"></i>Common: ${comLeft}/6`;
+      $('#drop').disabled = busy || tries <= 0 || caps.every(c => c.gone);
+    }
+
+    function say(t) {
+      msgEl.textContent = t;
+    }
+
+    // ── Update 3D XYZ Visuals ──
+    // The Trolley and Claw Arms are 100% unified across X, Y, and Z
+    function place(droppingFactor = 0) {
+      const s = sc(z);
+      const gy = gantryTop(z);
+      const fy = bot(z);
+
+      // 1. Gantry Crossbeam glides along ceiling rails in Z perspective depth
+      gantryBar.style.top = gy + 'px';
+
+      // 2. Gantry Trolley slides in X and scales with Z depth
+      gantryTrolley.style.left = x + '%';
+      gantryTrolley.style.transform = `translate(-50%, -50%) scale(${s})`;
+
+      // 3. Suspended Claw Arms tilt with inertial momentum from trolley pivot
+      claw.style.transform = `translateX(-50%) rotate(${swayX}deg)`;
+
+      // 4. Floor Target Shadow:
+      // Directly beneath the claw's projected (x, z) coordinates on the floor plane
+      sh.style.left = x + '%';
+      sh.style.bottom = (fy - 8) + 'px';
+
+      // When claw descends (droppingFactor 0 -> 1), shadow sharpens & contracts!
+      const shadowScale = (s * (1 - droppingFactor * 0.22)).toFixed(2);
+      sh.style.transform = `translateX(-50%) scaleX(${shadowScale * 1.1}) scaleY(${shadowScale * 0.65})`;
+      sh.style.opacity = (0.55 + droppingFactor * 0.35).toFixed(2);
+      sh.style.filter = droppingFactor > 0.6 ? 'blur(0.2px)' : 'blur(0.8px)';
+    }
+
+    // ── Audio Engine & Assets ──
+    const sfxMove = $('#sfx-move');
+    const sfxGrab = $('#sfx-grab');
+    const sfxSuccess = $('#sfx-success');
+    const sfxSlipped = $('#sfx-slipped');
+    const bgmActive = $('#bgm-active');
+    const bgmIdle = $('#bgm-idle');
+    const sndBtn = $('#snd-btn');
+
+    let soundEnabled = true;
+    let audioUnlocked = false;
+    let activeBgmHasStarted = false;
+
+    // Set balanced default volume levels
+    if (sfxMove) sfxMove.volume = 0.8;
+    if (sfxGrab) sfxGrab.volume = 0.85;
+    if (sfxSuccess) sfxSuccess.volume = 0.95;
+    if (sfxSlipped) sfxSlipped.volume = 0.9;
+    if (bgmActive) bgmActive.volume = 0.6;
+    if (bgmIdle) bgmIdle.volume = 0.6;
+
+    function playSfx(audio) {
+      if (!soundEnabled || !audio) return;
+      try {
+        audio.currentTime = 0;
+        const p = audio.play();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      } catch (e) {}
+    }
+
+    function startMoveSound() {
+      if (!soundEnabled || !sfxMove) return;
+      sfxMove.loop = true;
+      if (sfxMove.paused) {
+        sfxMove.currentTime = 0;
+        sfxMove.play().catch(() => {});
+      }
+    }
+
+    function stopMoveSound() {
+      if (!sfxMove) return;
+      sfxMove.loop = false;
+      sfxMove.pause();
+      sfxMove.currentTime = 0;
+    }
+
+    function playActiveBgm(reset = false) {
+      if (!soundEnabled || !bgmActive) return;
+      stopIdleBgm();
+
+      bgmActive.loop = true;
+
+      if (reset || !activeBgmHasStarted) {
+        activeBgmHasStarted = true;
+        const seekAndPlay = () => {
+          try {
+            bgmActive.currentTime = 0.5; // 0.5 second skip from the beginning
+          } catch (e) {}
+          bgmActive.play().catch(() => {});
+        };
+
+        if (bgmActive.readyState >= 1) {
+          seekAndPlay();
+        } else {
+          bgmActive.addEventListener('loadedmetadata', seekAndPlay, { once: true });
+          bgmActive.play().then(() => {
+            if (bgmActive.currentTime < 0.5) {
+              try { bgmActive.currentTime = 0.5; } catch (e) {}
+            }
+          }).catch(() => {});
+        }
+      } else if (bgmActive.paused) {
+        bgmActive.play().catch(() => {});
+      }
+    }
+
+    function stopActiveBgm() {
+      if (!bgmActive) return;
+      bgmActive.pause();
+      activeBgmHasStarted = false;
+    }
+
+    function playIdleBgm() {
+      if (!soundEnabled || !bgmIdle) return;
+      stopActiveBgm();
+
+      bgmIdle.loop = true;
+      if (bgmIdle.paused) {
+        bgmIdle.currentTime = 0;
+        bgmIdle.play().catch(() => {});
+      }
+    }
+
+    function stopIdleBgm() {
+      if (!bgmIdle) return;
+      bgmIdle.pause();
+      bgmIdle.currentTime = 0;
+    }
+
+    function updateBgmState(resetActive = false) {
+      if (!soundEnabled) {
+        stopActiveBgm();
+        stopIdleBgm();
+        return;
+      }
+      if (tries > 0) {
+        playActiveBgm(resetActive);
+      } else {
+        playIdleBgm();
+      }
+    }
+
+    // Fallbacks for loop continuation in browsers that don't trigger native loop seamlessly
+    if (bgmActive) {
+      bgmActive.addEventListener('ended', () => {
+        if (soundEnabled && tries > 0) {
+          bgmActive.currentTime = 0; // Plays normally in subsequent loops
+          bgmActive.play().catch(() => {});
+        }
+      });
+    }
+
+    if (bgmIdle) {
+      bgmIdle.addEventListener('ended', () => {
+        if (soundEnabled && tries <= 0) {
+          bgmIdle.currentTime = 0;
+          bgmIdle.play().catch(() => {});
+        }
+      });
+    }
+
+    if (sfxMove) {
+      sfxMove.addEventListener('ended', () => {
+        if (sfxMove.loop && soundEnabled) {
+          sfxMove.currentTime = 0;
+          sfxMove.play().catch(() => {});
+        }
+      });
+    }
+
+    function unlockAudio() {
+      if (audioUnlocked) return;
+      audioUnlocked = true;
+      updateBgmState(false);
+    }
+
+    // Modern browsers require initial user gesture before playing audio
+    ['pointerdown', 'keydown', 'touchstart'].forEach(ev => {
+      window.addEventListener(ev, unlockAudio, { once: true, passive: true });
+    });
+
+    if (sndBtn) {
+      sndBtn.addEventListener('click', () => {
+        soundEnabled = !soundEnabled;
+        sndBtn.textContent = soundEnabled ? '🔊 Sound: ON' : '🔇 Sound: OFF';
+        if (soundEnabled) {
+          audioUnlocked = true;
+          updateBgmState(true);
+        } else {
+          stopActiveBgm();
+          stopIdleBgm();
+          stopMoveSound();
+        }
+      });
+    }
+
+    // ── Smooth XYZ Movement Loop with Inertial Cable Sway ──
+    function hold(dx, dz) {
+      if (busy) return;
+      clearInterval(mvInterval);
+      startMoveSound();
+
+      // Subtle dynamic sway in direction of motion
+      swayX = dx * -3.5;
+
+      mvInterval = setInterval(() => {
+        x = Math.min(92, Math.max(8, x + dx * 0.85));
+        z = Math.min(100, Math.max(0, z + dz * 1.55));
+        place();
+      }, 30);
+    }
+
+    function stop() {
+      clearInterval(mvInterval);
+      mvInterval = null;
+      // Ease claw sway back to rest
+      swayX = 0;
+      place();
+      stopMoveSound();
+    }
+
+    // Controls bindings
+    [['#L', -1, 0], ['#R', 1, 0], ['#U', 0, 1], ['#D', 0, -1]].forEach(([s, dx, dz]) => {
+      const b = $(s);
+      b.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        hold(dx, dz);
+      });
+      ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, stop));
+    });
+
+    const KEYS = {
+      ArrowLeft: [-1, 0],
+      ArrowRight: [1, 0],
+      ArrowUp: [0, 1],
+      ArrowDown: [0, -1],
+      a: [-1, 0],
+      A: [-1, 0],
+      d: [1, 0],
+      D: [1, 0],
+      w: [0, 1],
+      W: [0, 1],
+      s: [0, -1],
+      S: [0, -1]
+    };
+
+    function addTurn() {
+      tries++;
+      upd();
+      updateBgmState(false);
+      if (!busy) {
+        say('Turn added! You have ' + tries + ' ' + (tries === 1 ? 'try' : 'tries') + '.');
+      }
+    }
+
+    addEventListener('keydown', e => {
+      if (KEYS[e.key]) {
+        e.preventDefault();
+        if (!e.repeat) hold(...KEYS[e.key]);
+      } else if (!e.repeat && (e.key === ' ' || e.key === 'Enter') && document.activeElement.tagName !== 'BUTTON') {
+        e.preventDefault();
+        drop();
+      } else if (!e.repeat && (e.key === 't' || e.key === 'T' || e.code === 'KeyT')) {
+        e.preventDefault();
+        addTurn();
+      }
+    });
+
+    addEventListener('keyup', e => {
+      if (KEYS[e.key]) stop();
+    });
+
+    $('#drop').addEventListener('click', drop);
+
+    // ── 3D Drop & Grab Sequence ──
+    async function drop() {
+      if (busy || tries <= 0 || caps.every(c => c.gone)) return;
+      stop();
+      busy = true;
+      tries--;
+      upd();
+      say('Lowering the claw...');
+
+      // Precise 3D elliptical collision matching
+      const rx = c => c.tier === 'Legendary' ? 4.2 : (c.tier === 'Rare' ? 5.2 : 6.8);
+      const rz = c => c.tier === 'Legendary' ? 10.5 : (c.tier === 'Rare' ? 12.8 : 15.5);
+      const dist = c => Math.hypot((c.x - x) / rx(c), (c.z - z) / rz(c));
+
+      const target = caps
+        .filter(c => !c.gone && dist(c) <= 1)
+        .sort((a, b) => dist(a) - dist(b))[0];
+
+      const s = sc(z);
+      const gy = gantryTop(z);
+      const fy = bot(z);
+
+      // Height rope must unspool from the trolley to reach ball height
+      const ropeLength = Math.max(20, ((pit.clientHeight - fy - gy) / s) - 80);
+
+      gantryBar.classList.add('slow');
+      gantryTrolley.classList.add('slow');
+      rope.style.height = ropeLength + 'px';
+
+      // Animate ground shadow focusing as claw approaches floor
+      place(1);
+      playSfx(sfxGrab); // Claw Grab SFX plays when the claw is lowering
+
+      await sleep(1050);
+
+      // Close claw prongs
+      head.classList.remove('open');
+      await sleep(500);
+
+      // Fair & exciting SportsFest catch odds
+      const grabOdds = { Common: 0.45, Rare: 0.25, Legendary: 0.1 };
+      const grip = target && Math.random() < grabOdds[target.tier];
+      const slipOdds = { Common: 0.20, Rare: 0.45, Legendary: 0.7 };
+      const slip = grip && Math.random() < slipOdds[target.tier];
+
+      if (grip) {
+        target.gone = true;
+        target.el.remove();
+        target.shEl.remove();
+
+        // Load into claw carry basket
+        carry.innerHTML = '';
+        const carriedBall = createBallDOM(target.kind);
+        carry.className = 'carry cap ' + target.kind;
+        carry.innerHTML = carriedBall.innerHTML;
+        carry.style.display = 'block';
+      }
+
+      // Retract rope back up
+      rope.style.height = '0px';
+      place(0);
+      await sleep(1050);
+
+      if (grip) {
+        say('Got one! Transporting along XYZ rails to chute...');
+        // Transport gantry & trolley to chute (X=88, Z=0)
+        x = 88;
+        z = 0;
+        place(0);
+
+        if (slip) {
+          await sleep(550);
+          playSfx(sfxSlipped); // Slipped SFX plays when the ball slips
+          carry.classList.add('fall');
+          await sleep(550);
+          carry.style.display = 'none';
+          carry.className = 'carry cap';
+
+          // Returned to floor
+          target.gone = false;
+          pit.appendChild(target.shEl);
+          pit.appendChild(target.el);
+
+          say('Oh no! It slipped from the claw and fell back in.');
+          head.classList.add('open');
+        } else {
+          await sleep(1150);
+          head.classList.add('open');
+          carry.classList.add('fall');
+          playSfx(sfxSuccess); // Success SFX plays when the player got a prize
+          await sleep(550);
+          carry.style.display = 'none';
+          carry.className = 'carry cap';
+          upd();
+          await reveal(target);
+        }
+      } else {
+        say(target ? 'So close! The claw slipped on the ball. Try again!' : 'Nothing caught! Align the shadow directly over a Pokéball.');
+        head.classList.add('open');
+      }
+
+      busy = false;
+      gantryBar.classList.remove('slow');
+      gantryTrolley.classList.remove('slow');
+      upd();
+
+      if (caps.every(c => c.gone)) {
+        say('Incredible! Every single Pokéball has been caught!');
+      } else if (tries <= 0) {
+        say('Out of tries! Better luck next time!');
+      }
+
+      // Update BGM state when turn sequence finishes (transitions to Idle Music if tries <= 0)
+      updateBgmState(false);
+    }
+
+    // ── Prize Card Modal ──
+    async function reveal(c) {
+      const ov = $('#ov');
+      const card = $('#card');
+
+      card.className = 'card';
+      const previewBall = createBallDOM(c.kind);
+      previewBall.classList.add('shake');
+
+      card.innerHTML = `
+        <div style="display:flex;justify-content:center;">${previewBall.outerHTML}</div>
+        <h2>You caught a Pokéball!</h2>
+        <p>Opening capsule...</p>
+      `;
+
+      ov.classList.add('on');
+      await sleep(1900);
+
+      const cardClass = c.tier === 'Legendary' ? ' leg-card' : (c.tier === 'Rare' ? ' rare-card' : '');
+      card.className = 'card' + cardClass;
+
+      const fullBall = createBallDOM(c.kind);
+
+      card.innerHTML = `
+        <div style="display:flex;justify-content:center;">${fullBall.outerHTML}</div>
+        <span class="tier">${c.tier} Tier</span>
+        <h2>${c.prize}</h2>
+        <p>Present this winning screen to the booth staff to claim your prize!</p>
+        <button id="ok">Continue</button>
+      `;
+
+      await new Promise(res => $('#ok').addEventListener('click', res, { once: true }));
+      ov.classList.remove('on');
+      say(c.tier === 'Legendary' ? '★ LEGENDARY CATCH! Congratulations!' : (c.tier === 'Rare' ? 'Awesome Rare Catch!' : 'Nice Pokéball catch!'));
+    }
+
+    // ── Exit to Game Select ──
+    let exitOpen = false;
+    const exitBtn = $('#exit-hub');
+    exitBtn.addEventListener('mousedown', e => e.preventDefault());   // keep focus off it so Space/Enter still drop the claw
+    exitBtn.addEventListener('click', () => { exitBtn.blur(); openExit(); });
+
+    function goHub() { window.location.href = '../index.html'; }
+    function renderExit() {
+      const pad = typeof padMode !== 'undefined' && padMode;
+      const card = $('#card');
+      card.className = 'card';
+      card.innerHTML = `
+        <h2>Return to Game Select?</h2>
+        <p>Your current round will end.</p>
+        <div class="exit-row">
+          <button id="exit-yes" type="button">Yes ${pad ? '(A)' : '(Enter)'}</button>
+          <button id="exit-no" class="no" type="button">No ${pad ? '(B)' : '(Esc)'}</button>
+        </div>`;
+      $('#exit-yes').addEventListener('click', goHub);
+      $('#exit-no').addEventListener('click', closeExit);
+      $('#exit-yes').focus();
+    }
+    function openExit() {
+      const ov = $('#ov');
+      if (exitOpen || busy || ov.classList.contains('on')) return false;   // not during a drop or the prize card
+      stop();
+      exitOpen = true;
+      ov.classList.add('on');
+      renderExit();
+      return true;
+    }
+    function closeExit() {
+      if (!exitOpen) return;
+      exitOpen = false;
+      $('#ov').classList.remove('on');
+      $('#card').innerHTML = '';
+    }
+    // Runs before the game's own key handlers so the prompt owns the keyboard while it is open.
+    addEventListener('keydown', e => {
+      if (exitOpen) {
+        if (e.key === 'Escape') { e.preventDefault(); closeExit(); }
+        e.stopImmediatePropagation();
+      } else if (e.key === 'Escape' && !e.repeat) {
+        e.preventDefault();
+        openExit();
+      }
+    }, true);
+    addEventListener('keyup', e => { if (exitOpen) e.stopImmediatePropagation(); }, true);
+
+    // ── Controller support ──
+    // Left stick / D-pad moves the claw, A drops it (A also dismisses the prize card).
+    // Controls shown on screen switch to controller wording while a controller is being used,
+    // and back to keyboard/mouse wording as soon as the keyboard or mouse is used.
+    let padMode = false, padMoving = false, padVec = [0, 0], padPrev = [], padSeen = false;
+    const dropBtn = $('#drop');
+    const footHint = document.querySelector('.foot > span');
+    const HINT_KB = footHint.textContent, DROP_KB = dropBtn.textContent;
+
+    function setPadMode(on) {
+      if (on === padMode) return;
+      padMode = on;
+      footHint.textContent = on ? 'D-pad / Left stick moves • A drops' : HINT_KB;
+      dropBtn.textContent = on ? 'Drop Claw (A)' : DROP_KB;
+      $('#exit-key').textContent = on ? '(Select)' : '(Esc)';
+      if (exitOpen) renderExit();
+    }
+    ['keydown', 'pointerdown', 'mousemove'].forEach(ev =>
+      addEventListener(ev, () => setPadMode(false), { passive: true }));
+
+    function pollPad() {
+      const list = (navigator.getGamepads ? navigator.getGamepads() : []) || [];
+      let gp = null;
+      for (const p of list) { if (p && p.connected) { gp = p; break; } }
+
+      if (gp) {
+        const DZ = 0.5;
+        const down = i => !!(gp.buttons[i] && gp.buttons[i].pressed);
+        const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
+        const dx = ((down(15) || ax > DZ) ? 1 : 0) - ((down(14) || ax < -DZ) ? 1 : 0);
+        const dz = ((down(12) || ay < -DZ) ? 1 : 0) - ((down(13) || ay > DZ) ? 1 : 0);
+        const pressed = gp.buttons.map(b => b.pressed);
+        if (!padSeen) { padSeen = true; if (performance.now() < 800) padPrev = pressed.slice(); }   // ignore a button still held from the previous page
+
+        if (pressed.some(Boolean) || Math.abs(ax) > DZ || Math.abs(ay) > DZ) setPadMode(true);
+
+        // Exit prompt: Select opens it; A/Start = Yes, B/Select = No
+        const hit = i => pressed[i] && !padPrev[i];
+        if (exitOpen) {
+          if (padMoving) { stop(); padMoving = false; padVec = [0, 0]; }
+          if (hit(0) || hit(9)) goHub();
+          else if (hit(1) || hit(8)) closeExit();
+          padPrev = pressed;
+          requestAnimationFrame(pollPad);
+          return;
+        }
+        if (hit(8) && openExit()) {
+          padPrev = pressed;
+          requestAnimationFrame(pollPad);
+          return;
+        }
+
+        // Movement
+        const changed = dx !== padVec[0] || dz !== padVec[1];
+        if (dx || dz) {
+          if (changed || (!mvInterval && !busy)) { hold(dx, dz); padMoving = true; }
+        } else if (padMoving) {
+          stop();
+          padMoving = false;
+        }
+        padVec = [dx, dz];
+
+        // A button: drop the claw, or continue on the prize card
+        if (pressed[0] && !padPrev[0]) {
+          const overlay = $('#ov');
+          const ok = $('#ok');
+          if (overlay && overlay.classList.contains('on')) { if (ok) ok.click(); }
+          else drop();
+        }
+        padPrev = pressed;
+      } else if (padMoving) {
+        stop();
+        padMoving = false;
+        padVec = [0, 0];
+        padPrev = [];
+      }
+      requestAnimationFrame(pollPad);
+    }
+    requestAnimationFrame(pollPad);
+
+    // Initialize on load
+    build();
+    updateBgmState(true);
+  </script>
+</body>
+
+</html>
